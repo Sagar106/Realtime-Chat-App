@@ -1,17 +1,51 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import UsernameModal from "./components/UsernameModal";
 import "./App.css"
+import { connectWS } from "./ws";
 
 function App() {
+  const socket = useRef(null)
   const [username, setUsername] = useState("");
-  const [messages] = useState([
-    { id: 1, sender: "me", text: "Hello everyone 👋" },
-    { id: 2, sender: "others", text: "Hey! Welcome to the server" },
-  ]);
+  const [text, setText] = useState("")
+  const [messages, setMessages] = useState([]);
+
+  useEffect(() => {
+    socket.current = connectWS()
+
+    socket.current.on("connect", () => {
+      socket.current.on("roomNotice", (userName) => {
+        console.log(`${userName} joined the group!`)
+      })
+
+      socket.current.on("chatMessage", (msg) => {
+        console.log("msg", msg)
+        setMessages((prev) => [...prev, msg])
+      })
+    })
+  }, [])
 
   const handleUsernameSubmit = (name) => {
+    socket.current.emit("joinRoom", name)
     setUsername(name);
   };
+
+  const handleSendMessage = () => {
+    const chat = text.trim()
+    if(!chat) return
+
+    const msg = {
+      id: `${Date.now}-${Math.random()}`,
+      sender: username,
+      text: chat,
+      ts: Date.now()
+    }
+
+    setMessages((prev) => [...prev, msg])
+
+    socket.current.emit("chatMessage", msg)
+
+    setText("")
+  }
 
   if (!username) {
     return <UsernameModal onSubmit={handleUsernameSubmit} />;
@@ -31,7 +65,7 @@ function App() {
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
         {messages.map((m) => {
-          const mine = m.sender === "me";
+          const mine = m.sender === username;
 
           return (
             <div
@@ -42,7 +76,7 @@ function App() {
             >
               {!mine && (
                 <div className="w-10 h-10 rounded-full bg-[#5865f2] flex items-center justify-center text-white font-semibold">
-                  U
+                  {m.sender[0].toUpperCase()}
                 </div>
               )}
 
@@ -58,7 +92,7 @@ function App() {
 
               {mine && (
                 <div className="w-10 h-10 rounded-full bg-green-500 flex items-center justify-center text-white font-semibold">
-                  {username[0].toUpperCase()}
+                  {m.sender[0].toUpperCase()}
                 </div>
               )}
             </div>
@@ -71,8 +105,14 @@ function App() {
         <textarea
           placeholder={`Message #general as ${username}`}
           rows={1}
+          onChange={(e) => setText(e.target.value)}
           className="w-full resize-none rounded-lg bg-[#404249] text-gray-100 px-4 py-3 outline-none"
         />
+        <button
+          onClick={handleSendMessage}
+        >
+          Send
+        </button>
       </div>
     </div>
   );
