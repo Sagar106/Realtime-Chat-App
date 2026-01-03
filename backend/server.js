@@ -18,10 +18,9 @@ app.get('/', (req, res) => {
 });
 
 io.on('connection', (socket) => {
-  console.log('a user connected', socket.id);
 
   socket.on("joinRoom", async (userName) => {
-    console.log(`${userName} has joined the group`)
+    socket.data.userName = userName
 
     await socket.join(ROOM)
 
@@ -30,6 +29,22 @@ io.on('connection', (socket) => {
 
   socket.on("chatMessage", (msg) => {
     socket.to(ROOM).emit("chatMessage", msg)
+  })
+
+  socket.on("typing", (userName) => {
+    socket.to(ROOM).emit("typing", userName)
+  })
+
+  socket.on("stopTyping", (userName) => {
+    socket.to(ROOM).emit("stopTyping", userName)
+  })
+
+  socket.on("disconnect", () => {
+    const userName = socket.data.userName
+
+    if (userName) {
+      socket.to(ROOM).emit("userLeft", userName)
+    }
   })
 });
 
